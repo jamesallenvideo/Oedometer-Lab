@@ -5,7 +5,7 @@ An interactive, browser-based 3D model of a soils-lab bench with three VJTOED-04
 whiteboard of consolidation working. It was built in Cinema 4D (Redshift), exported to glTF, and is
 displayed with Google's open-source [`<model-viewer>`](https://modelviewer.dev).
 
-**Live site:** <https://jamesallenvideo.github.io/oedometer-lab/>
+**Live site:** <https://jamesallenvideo.github.io/Oedometer-Lab/>
 
 **Controls:**
 - Drag to look around.
