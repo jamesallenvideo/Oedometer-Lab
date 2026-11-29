@@ -8,7 +8,7 @@ const TARGET_GAP = 0.30;  // the orbit / pan centre stays at least 30 cm inside 
 
 // the five cameras of the Cinema 4D project (CAM_00 ... CAM_04), converted 1:1 to glTF orbit values
 const VIEWS = {
-  primary:   { target: "-0.342m -0.063m 0.169m", orbit: "141.35deg 73.66deg 3.409m", fov: "37.8deg" },  // CAM_00_Primary_Row
+  primary:   { target: "-0.120m 0.260m 0.050m",  orbit: "138.00deg 75.00deg 1.650m", fov: "42.0deg" },  // establishing shot on Station 01 (closer than CAM_00, free to orbit ~210 deg)
   frontleft: { target: "0.000m 0.230m 0.200m",   orbit: "-172.87deg 87.16deg 2.422m", fov: "48.5deg" }, // CAM_01_Hero_34_FrontLeft
   celltop:   { target: "0.000m 0.335m 0.089m",   orbit: "166.37deg 49.35deg 0.391m", fov: "21.0deg" },  // CAM_02_Macro_Cell_TopDown
   frontelev: { target: "0.000m 0.020m 0.000m",   orbit: "180.00deg 88.68deg 2.601m", fov: "25.4deg" },  // CAM_03_Front_Elevation
@@ -42,18 +42,33 @@ function insideLab(tx, ty, tz, theta, phi, radius) {
 }
 
 // user dragging / zooming / panning: stop at the walls (preset moves are pre-clamped in go())
-let fixing = false;
+// wantR = the viewing distance the visitor chose (preset or their own zoom). A wall pulls the camera in at once;
+// when the visitor lets go, the camera eases back out to wantR as far as the room allows.
+let fixing = false, wantR = null, lastSet = null, restoreTimer = null;
 function keepInsideLab(e) {
   if (fixing) return;
   if (e && e.type === "camera-change" && e.detail && e.detail.source !== "user-interaction") return;
   const t = mv.getCameraTarget(), o = mv.getCameraOrbit();
+  if (wantR === null || lastSet === null || Math.abs(o.radius - lastSet) > 0.01) { wantR = o.radius; lastSet = null; }
   const c = insideLab(t.x, t.y, t.z, o.theta, o.phi, o.radius);
   if (c.changed) {
     fixing = true;
     mv.cameraTarget = `${c.x}m ${c.y}m ${c.z}m`;
     mv.cameraOrbit = `${c.theta}rad ${c.phi}rad ${c.r}m`;
     mv.jumpCameraToGoal();
+    lastSet = c.r;
     requestAnimationFrame(() => { fixing = false; });
+  }
+  clearTimeout(restoreTimer);
+  restoreTimer = setTimeout(restoreDistance, 250);
+}
+function restoreDistance() {
+  if (wantR === null) return;
+  const t = mv.getCameraTarget(), o = mv.getCameraOrbit();
+  const c = insideLab(t.x, t.y, t.z, o.theta, o.phi, wantR);
+  if (c.r > o.radius + 0.01) {
+    lastSet = c.r;
+    mv.cameraOrbit = `${o.theta}rad ${o.phi}rad ${c.r}m`;      // smooth ease back out
   }
 }
 
@@ -76,6 +91,7 @@ function go(name) {
   const [tx, ty, tz] = v.target.split(/\s+/).map(num);
   const [th, ph, r] = v.orbit.split(/\s+/);
   const c = insideLab(tx, ty, tz, rad(th), rad(ph), num(r));
+  wantR = num(r); lastSet = c.r;
   mv.cameraTarget = `${c.x}m ${c.y}m ${c.z}m`;
   mv.cameraOrbit = `${c.theta}rad ${c.phi}rad ${c.r}m`;
   mv.fieldOfView = v.fov;
